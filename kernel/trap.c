@@ -81,7 +81,7 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
-  // FIFO is non-preemptive: timer interrupts no longer yield.
+  // SJF is non-preemptive: timer interrupts no longer yield.
 
   prepare_return();
 
@@ -151,7 +151,7 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // FIFO is non-preemptive: timer interrupts no longer yield.
+  // SJF is non-preemptive: timer interrupts no longer yield.
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.

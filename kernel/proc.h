@@ -102,6 +102,9 @@ struct proc {
   uint64 sleep_time;
   uint64 nsched;         // number of times scheduled
 
+  // SJF: declared job length (set by setjob); larger = longer job.
+  uint64 job_len;
+
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process
 

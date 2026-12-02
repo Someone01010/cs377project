@@ -47,6 +47,20 @@ sys_wait_stat(void)
   return kwait(status, st);
 }
 
+// setjob(n): declare this process's job length (inherited by children).
+// n <= 0 restores the default (longest, scheduled last).
+uint64
+sys_setjob(void)
+{
+  int n;
+  argint(0, &n);
+  struct proc *p = myproc();
+  acquire(&p->lock);
+  p->job_len = n > 0 ? (uint64)n : ~0UL;
+  release(&p->lock);
+  return 0;
+}
+
 uint64
 sys_sbrk(void)
 {

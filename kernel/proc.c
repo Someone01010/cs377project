@@ -147,6 +147,7 @@ found:
   p->sleep_start = 0;
   p->sleep_time = 0;
   p->nsched = 0;
+  p->job_len = ~0UL; // undeclared jobs sort last
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -311,6 +312,7 @@ kfork(void)
   np->cwd = idup(p->cwd);
 
   safestrcpy(np->name, p->name, sizeof(p->name));
+  np->job_len = p->job_len; // child inherits the declared length
 
   pid = np->pid;
 
@@ -484,15 +486,19 @@ scheduler(void)
 
     int found = 0;
 
-    // FIFO: pick the RUNNABLE process that became ready earliest (pid breaks ties).
+    // SJF: pick the RUNNABLE process with the shortest job_len; ties go to the
+    // earliest ready time, then the lowest pid.
     struct proc *best = 0;
-    uint64 best_key = 0;
+    uint64 best_len = 0, best_key = 0;
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
       if (p->state == RUNNABLE &&
-          (best == 0 || p->runnable_since < best_key ||
-           (p->runnable_since == best_key && p->pid < best->pid))) {
+          (best == 0 || p->job_len < best_len ||
+           (p->job_len == best_len &&
+            (p->runnable_since < best_key ||
+             (p->runnable_since == best_key && p->pid < best->pid))))) {
         best = p;
+        best_len = p->job_len;
         best_key = p->runnable_since;
       }
       release(&p->lock);
