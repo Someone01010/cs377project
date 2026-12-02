@@ -205,4 +205,7 @@ check-qemu-version:
 
 .PHONY: fmt
 fmt:
-	clang-format -i $(wildcard kernel/*.[ch] user/*.[ch] mkfs/*.c)
+	clang-format -i $(SRC)
+
+fmt-check:
+	clang-format --dry-run --Werror $(SRC)
