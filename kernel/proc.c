@@ -483,8 +483,25 @@ scheduler(void)
     intr_off();
 
     int found = 0;
+
+    // FIFO: pick the RUNNABLE process that became ready earliest (pid breaks ties).
+    struct proc *best = 0;
+    uint64 best_key = 0;
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
+      if (p->state == RUNNABLE &&
+          (best == 0 || p->runnable_since < best_key ||
+           (p->runnable_since == best_key && p->pid < best->pid))) {
+        best = p;
+        best_key = p->runnable_since;
+      }
+      release(&p->lock);
+    }
+
+    if (best != 0) {
+      p = best;
+      acquire(&p->lock);
+      // Recheck: the state may have changed after the scan.
       if (p->state == RUNNABLE) {
         // Switch to chosen process.  It is the process's job
         // to release its lock and then reacquire it
