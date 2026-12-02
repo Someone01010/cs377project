@@ -203,9 +203,10 @@ check-qemu-version:
 		exit 1; \
 	fi
 
-.PHONY: fmt
+.PHONY: fmt fmt-check
+
 fmt:
-	clang-format -i $(SRC)
+	find kernel user -type f \( -name '*.c' -o -name '*.h' \) -exec clang-format -i {} +
 
 fmt-check:
-	clang-format --dry-run --Werror $(SRC)
+	find kernel user -type f \( -name '*.c' -o -name '*.h' \) -exec clang-format --dry-run --Werror {} +
