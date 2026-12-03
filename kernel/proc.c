@@ -507,11 +507,8 @@ scheduler(void)
     if (best != 0) {
       p = best;
       acquire(&p->lock);
-      // Recheck: the state may have changed after the scan.
+
       if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
         p->state = RUNNING;
         c->proc = p;
 
@@ -526,14 +523,15 @@ scheduler(void)
 
         p->run_time += r_time() - p->run_start;
 
-        // Don't re-enable interrupts on release.
         mycpu()->intena = 0;
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
         c->proc = 0;
         found = 1;
+      } else {
+        // Another CPU claimed this process. Retry the scan.
+        release(&p->lock);
+        continue;
       }
+
       release(&p->lock);
     }
     if (found == 0) {
