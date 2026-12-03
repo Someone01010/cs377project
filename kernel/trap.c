@@ -81,7 +81,9 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
-  // SJF is non-preemptive: timer interrupts no longer yield.
+  // Give up the CPU on a timer interrupt.
+  if (which_dev == 2)
+    yield();
 
   prepare_return();
 
@@ -151,7 +153,10 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // SJF is non-preemptive: timer interrupts no longer yield.
+  // Give up the CPU on a timer interrupt.
+  if (which_dev == 2 && myproc() != 0 && myproc()->state == RUNNING) {
+    yield();
+  }
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.
