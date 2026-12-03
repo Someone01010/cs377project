@@ -59,7 +59,8 @@ run(char *title, int n, int *millions, int *io)
     pids[i] = pid;
   }
 
-  printf("  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
+  printf(
+    "  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
   int in_order = 1, sum = 0;
   // Reap all children, then order them by exit time (reap order can differ
   // from completion order when the parent only runs after the children).
@@ -117,7 +118,8 @@ main(int argc, char *argv[])
 
   int e2[4] = {m, s, s, s};
   int io2[4] = {0, 0, 0, 0};
-  run("Test 2: 1 long job first, then 3 short jobs (convoy effect)", 4, e2, io2);
+  run("Test 2: 1 long job first, then 3 short jobs (convoy effect)", 4, e2,
+      io2);
 
   int e3[3] = {m, m, s};
   int io3[3] = {0, 0, 1};

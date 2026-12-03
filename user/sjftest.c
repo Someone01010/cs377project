@@ -66,7 +66,8 @@ run(char *title, int n, int *millions)
     expect[k] = pids[b];
   }
 
-  printf("  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
+  printf(
+    "  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
   int in_order = 1, sum = 0;
   // Reap all children, then order them by exit time (reap order can differ
   // from completion order when the parent only runs after the children).

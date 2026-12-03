@@ -100,7 +100,7 @@ struct proc {
   uint64 wait_time;      // accumulated time RUNNABLE
   uint64 sleep_start;
   uint64 sleep_time;
-  uint64 nsched;         // number of times scheduled
+  uint64 nsched; // number of times scheduled
 
   // SJF: declared job length (set by setjob); larger = longer job.
   uint64 job_len;
