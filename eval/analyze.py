@@ -11,11 +11,11 @@ POL = {0: "Round Robin", 1: "FIFO", 2: "SJF"}
 COL = {0: "#257de0", 1: "#f47230", 2: "#00b894"}
 TXT, SUB, GRID = "#191919", "#666666", "#e6e6e6"
 WLS = ["uniform", "mixed", "convoy", "iomix", "stream"]
-WLN = {"uniform": "uniform", "mixed": "mixed", "convoy": "convoy", "iomix": "CPU+I/O", "stream": "stream"}
+WLN = {"uniform": "uniform", "mixed": "mixed", "convoy": "convoy", "iomix": "CPU+I/O", "stream": "stream", "burst": "burst", "arrivals": "arrivals"}
 
 rows = []
 import os
-for p, fn in [(q, f) for q in (0, 1, 2) for f in (f"raw_p{q}.log", f"stream_p{q}.log")]:
+for p, fn in [(q, f) for q in (0, 1, 2) for f in (f"raw_p{q}.log", f"stream_p{q}.log", f"extra_p{q}.log")]:
     if not os.path.exists(f"{OUT}/{fn}"): continue
     for ln in open(f"{OUT}/{fn}", errors="ignore"):
         if ln.startswith("D "):
@@ -111,8 +111,15 @@ def bars3(ax, vals, title, ylabel):
 bars3(axs[2], {p: agg(sel(p, "iomix", kind="I"), "ta") for p in POL}, "(c) I/O-bound job: turnaround", "ms")
 fig.tight_layout(); fig.savefig(f"{FIG}/fig3_starve_io.png", dpi=220); plt.close(fig)
 
+XW = ["burst", "arrivals"]
+fig, axs = plt.subplots(1, 2, figsize=(3.45, 2.3))
+grouped(axs[0], "ta", "(a) Avg. turnaround", "ms", wls=XW)
+grouped(axs[1], "wait", "(b) Avg. waiting", "ms", wls=XW)
+axs[0].legend(frameon=False, fontsize=6, loc="upper right")
+fig.tight_layout(); fig.savefig(f"{FIG}/fig4_extra.png", dpi=250); plt.close(fig)
+
 summ = {}
-for wl in WLS:
+for wl in WLS + XW:
     for p in (0, 1, 2):
         s = sel(p, wl)
         summ[(wl, p)] = {k: agg(s, k) for k in ("ta", "wait", "resp")}
@@ -120,7 +127,7 @@ for wl in WLS:
         summ[(wl, p)]["max_ta"] = (np.mean([max(r["ta"] for r in s if r["rep"] == k) for k in {r["rep"] for r in s}]), 0, 0)
 with open(f"{FIG}/summary.txt", "w") as f:
     f.write("workload policy ta(ci) wait(ci) resp(ci) max_wait max_ta  [ms]\n")
-    for wl in WLS:
+    for wl in WLS + XW:
         for p in (0, 1, 2):
             d = summ[(wl, p)]
             f.write(f"{wl:8s} {POL[p]:11s} {d['ta'][0]:8.0f}±{d['ta'][1]:<5.0f} {d['wait'][0]:8.0f}±{d['wait'][1]:<5.0f} "

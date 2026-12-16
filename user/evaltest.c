@@ -3,8 +3,9 @@
 #include "kernel/pstat.h"
 #include "user/user.h"
 
-#define MAXJOBS 16
-#define UNIT 10
+// Each job runs UNIT million loop iterations per unit of length, about 20 ms.
+#define MAXJOBS 32
+#define UNIT    10
 
 struct job {
   int units;
@@ -12,6 +13,7 @@ struct job {
   char *kind;
 };
 
+// Busy loop of units * 10M iterations.
 static unsigned long
 cpu_work(int units)
 {
@@ -42,6 +44,9 @@ us(uint64 t)
   return (int)(t / (TIMEBASE_HZ / 1000000UL));
 }
 
+// Declares the job length, then forks a child that runs the job.
+// The parent is declared the shortest job (setjob(1)) so that SJF always
+// schedules it promptly to create and reap children.
 static int
 spawn(struct job *j)
 {
@@ -57,6 +62,7 @@ spawn(struct job *j)
   return pid;
 }
 
+// Prints one record per process; times are in microseconds.
 static void
 report(int pol, char *wl, int rep, int idx, struct job *j, int pid,
        struct pstat *st)
@@ -64,16 +70,21 @@ report(int pol, char *wl, int rep, int idx, struct job *j, int pid,
   int ta = us(st->etime - st->ctime);
   int resp = us(st->first_run - st->ctime);
   printf("D %d %s %d %d %s %d %d %d %d %d %d %d %d\n", pol, wl, rep, idx,
-         j->kind, j->units, pid, ta, resp, us(st->run_time),
-         us(st->wait_time), us(st->sleep_time), (int)st->nsched);
+         j->kind, j->units, pid, ta, resp, us(st->run_time), us(st->wait_time),
+         us(st->sleep_time), (int)st->nsched);
 }
 
+// Starts the jobs (waiting gaps[i] ticks after job i, if gaps is given) and
+// reports each one as it exits.
 static void
-batch(int pol, char *wl, int rep, int n, struct job *jobs)
+batch(int pol, char *wl, int rep, int n, struct job *jobs, int *gaps)
 {
   int pids[MAXJOBS];
-  for (int i = 0; i < n; i++)
+  for (int i = 0; i < n; i++) {
     pids[i] = spawn(&jobs[i]);
+    if (gaps && gaps[i] > 0)
+      pause(gaps[i]);
+  }
   for (int k = 0; k < n; k++) {
     struct pstat st;
     int status;
@@ -87,7 +98,7 @@ batch(int pol, char *wl, int rep, int n, struct job *jobs)
 // Creates one long job, then keeps KALIVE short jobs alive until nshort
 // short jobs have been launched.
 #define MAXSHORT 48
-#define KALIVE 3
+#define KALIVE   3
 
 static void
 stream(int pol, char *wl, int rep, int nshort)
@@ -120,6 +131,20 @@ stream(int pol, char *wl, int rep, int nshort)
   }
 }
 
+// Deterministic pseudo-random numbers, so every policy gets the same jobs.
+static unsigned int rs = 20261216;
+
+static int
+rnd(void)
+{
+  rs = rs * 1103515245 + 12345;
+  return (rs >> 16) & 0x7fff;
+}
+
+// usage: evaltest policy reps [stream|extra]
+// Runs the workloads under one policy. Each output line is
+// "D policy workload rep idx kind len pid turnaround response cpu wait sleep
+// nsched", with times in microseconds.
 int
 main(int argc, char *argv[])
 {
@@ -131,6 +156,31 @@ main(int argc, char *argv[])
   int reps = atoi(argv[2]);
   setpolicy(pol);
   setjob(1);
+  struct job burst[20], arr[24];
+  int gaps[24];
+  for (int i = 0; i < 20; i++) {
+    if (i % 4 == 3)
+      burst[i] = (struct job){8, 1, "I"};
+    else
+      burst[i] = (struct job){1 + rnd() % 20, 0, "C"};
+  }
+  for (int i = 0; i < 24; i++) {
+    if (i % 4 == 3)
+      arr[i] = (struct job){8, 1, "I"};
+    else
+      arr[i] = (struct job){1 + rnd() % 16, 0, "C"};
+    gaps[i] = rnd() % 3;
+  }
+  if (argc > 3 && strcmp(argv[3], "extra") == 0) {
+    printf("# policy %d reps %d unit %dM extra\n", pol, reps, UNIT);
+    for (int rep = 0; rep < reps; rep++) {
+      batch(pol, "burst", rep, 20, burst, 0);
+      batch(pol, "arrivals", rep, 24, arr, gaps);
+    }
+    printf("# done\n");
+    setpolicy(0);
+    exit(0);
+  }
   if (argc > 3) {
     static char *names[4] = {"stream6", "stream12", "stream24", "stream48"};
     int ns[4] = {6, 12, 24, 48};
@@ -159,10 +209,10 @@ main(int argc, char *argv[])
                         {4, 1, "I"},  {4, 1, "I"},  {4, 1, "I"}};
 
   for (int rep = 0; rep < reps; rep++) {
-    batch(pol, "uniform", rep, 6, w_uniform);
-    batch(pol, "mixed", rep, 8, w_mixed);
-    batch(pol, "convoy", rep, 6, w_convoy);
-    batch(pol, "iomix", rep, 6, w_io);
+    batch(pol, "uniform", rep, 6, w_uniform, 0);
+    batch(pol, "mixed", rep, 8, w_mixed, 0);
+    batch(pol, "convoy", rep, 6, w_convoy, 0);
+    batch(pol, "iomix", rep, 6, w_io, 0);
     stream(pol, "stream", rep, 12);
   }
   printf("# done\n");

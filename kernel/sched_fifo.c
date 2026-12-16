@@ -6,6 +6,8 @@
 #include "defs.h"
 #include "sched.h"
 
+// FIFO: pick the RUNNABLE process that has been ready the longest.
+// Equal ready times go to the lower pid so the choice is deterministic.
 struct proc *
 sched_pick_fifo(void)
 {

@@ -82,6 +82,8 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
+  // Only RR preempts on timer ticks; FIFO and SJF run until the process
+  // sleeps or exits.
   // give up the CPU if this is a timer interrupt.
   if (which_dev == 2 && sched_policy == SCHED_RR)
     yield();

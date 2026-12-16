@@ -66,7 +66,8 @@ run(char *title, int n, int *millions)
     expect[k] = pids[b];
   }
 
-  printf("  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
+  printf(
+    "  done#  pid  job(M)  turnaround  response       cpu      wait   #sched\n");
   int in_order = 1, sum = 0;
   // Reap all children, then order them by exit time (reap order can differ
   // from completion order when the parent only runs after the children).
@@ -111,6 +112,7 @@ run(char *title, int n, int *millions)
 int
 main(int argc, char *argv[])
 {
+  setpolicy(2);
   int m = 100;
   if (argc > 1)
     m = atoi(argv[1]);
@@ -128,5 +130,6 @@ main(int argc, char *argv[])
   run("Test 3: equal lengths (ties fall back to FIFO)", 4, e3);
 
   printf("\nsjftest: done (times in microseconds)\n");
+  setpolicy(0);
   exit(0);
 }

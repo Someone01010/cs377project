@@ -21,6 +21,9 @@ int sched_policy = SCHED_RR;
 extern void forkret(void);
 static void freeproc(struct proc *p);
 
+// Marks p RUNNABLE, closing any sleep interval and starting a wait interval.
+// Every transition to RUNNABLE goes through here, so wait and sleep time
+// cannot be missed on any path (fork, yield, wakeup, kill).
 // p->lock must be held.
 static void
 make_runnable(struct proc *p)
@@ -422,6 +425,7 @@ kwait(uint64 addr, uint64 stataddr)
             release(&wait_lock);
             return -1;
           }
+          // Copy the statistics out now: freeproc() below resets them.
           if (stataddr != 0) {
             struct pstat st;
             st.pid = pp->pid;
@@ -463,6 +467,9 @@ kwait(uint64 addr, uint64 stataddr)
   }
 }
 
+// Dispatch for FIFO and SJF: pick a process and run it until it yields.
+// These policies do not preempt: trap.c yields on timer ticks only under RR,
+// so the chosen process runs until it sleeps or exits.
 static int
 run_picked(struct cpu *c)
 {
@@ -522,6 +529,7 @@ scheduler(void)
     intr_off();
 
     int found = 0;
+    // FIFO and SJF are handled here; RR continues below.
     if (sched_policy != SCHED_RR) {
       if (!run_picked(c))
         asm volatile("wfi");

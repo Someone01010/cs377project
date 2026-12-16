@@ -1,6 +1,7 @@
-#define SCHED_RR 0
+// Scheduling policies, selected at run time with setpolicy().
+#define SCHED_RR   0
 #define SCHED_FIFO 1
-#define SCHED_SJF 2
+#define SCHED_SJF  2
 
 extern int sched_policy;
 

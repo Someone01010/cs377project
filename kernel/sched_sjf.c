@@ -6,6 +6,10 @@
 #include "defs.h"
 #include "sched.h"
 
+// SJF: pick the RUNNABLE process with the smallest declared job length.
+// xv6 cannot predict run time, so the length comes from setjob(). Equal
+// lengths fall back to FIFO order, so equal jobs behave exactly like FIFO.
+// A process that never called setjob() has the longest length and runs last.
 struct proc *
 sched_pick_sjf(void)
 {

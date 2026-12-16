@@ -4,6 +4,7 @@
 // r_time() counts at 10 MHz on QEMU's virt machine.
 #define TIMEBASE_HZ 10000000UL
 
+// Scheduling statistics returned by wait_stat(); times are r_time() readings.
 struct pstat {
   int pid;
   uint64 ctime;
