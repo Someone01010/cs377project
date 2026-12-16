@@ -23,3 +23,4 @@
 #define SYS_sync   22
 #define SYS_wait_stat 23
 #define SYS_setjob 24
+#define SYS_setpolicy 25

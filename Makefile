@@ -13,6 +13,8 @@ OBJS = \
   $K/main.o \
   $K/vm.o \
   $K/proc.o \
+  $K/sched_fifo.o \
+  $K/sched_sjf.o \
   $K/swtch.o \
   $K/trampoline.o \
   $K/trap.o \
@@ -154,6 +156,7 @@ UPROGS=\
 	$U/_schedtest\
 	$U/_fifotest\
 	$U/_sjftest\
+	$U/_evaltest\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)

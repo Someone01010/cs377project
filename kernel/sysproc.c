@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "sched.h"
 #include "vm.h"
 
 uint64
@@ -59,6 +60,17 @@ sys_setjob(void)
   p->job_len = n > 0 ? (uint64)n : ~0UL;
   release(&p->lock);
   return 0;
+}
+
+uint64
+sys_setpolicy(void)
+{
+  int n;
+  argint(0, &n);
+  int old = sched_policy;
+  if (n >= SCHED_RR && n <= SCHED_SJF)
+    sched_policy = n;
+  return old;
 }
 
 uint64

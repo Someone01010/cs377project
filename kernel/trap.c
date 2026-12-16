@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sched.h"
 
 struct spinlock tickslock;
 uint ticks;
@@ -81,7 +82,9 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
-  // SJF is non-preemptive: timer interrupts no longer yield.
+  // give up the CPU if this is a timer interrupt.
+  if (which_dev == 2 && sched_policy == SCHED_RR)
+    yield();
 
   prepare_return();
 
@@ -151,7 +154,9 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // SJF is non-preemptive: timer interrupts no longer yield.
+  // give up the CPU if this is a timer interrupt.
+  if (which_dev == 2 && myproc() != 0 && sched_policy == SCHED_RR)
+    yield();
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.
