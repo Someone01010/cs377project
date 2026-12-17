@@ -5,6 +5,7 @@
 #include "memlayout.h"
 #include "spinlock.h"
 #include "proc.h"
+#include "sched.h"
 #include "vm.h"
 
 uint64
@@ -59,6 +60,34 @@ sys_setjob(void)
   p->job_len = n > 0 ? (uint64)n : ~0UL;
   release(&p->lock);
   return 0;
+}
+
+// setpolicy(n): select RR, FIFO or SJF; returns the previous policy.
+// Takes effect at the next scheduling decision, so no reboot is needed.
+uint64
+sys_setpolicy(void)
+{
+  int n;
+  argint(0, &n);
+  int old = sched_policy;
+  if (n >= SCHED_RR && n <= SCHED_SJF)
+    sched_policy = n;
+  if (old == SCHED_RR && sched_policy != SCHED_RR) {
+    // The scheduler may be in the middle of a pass of the RR loop, which
+    // would start the processes created next in table order. Sleep one
+    // tick so that pass ends and the new policy is in force.
+    uint ticks0;
+    acquire(&tickslock);
+    ticks0 = ticks;
+    while (ticks == ticks0) {
+      sleep_prepare(&ticks);
+      release(&tickslock);
+      sleep();
+      acquire(&tickslock);
+    }
+    release(&tickslock);
+  }
+  return old;
 }
 
 uint64

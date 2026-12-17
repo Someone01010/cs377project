@@ -50,8 +50,12 @@ num(int v, int w)
 static void
 header(void)
 {
-  printf("%s\n", "  pid  workload    turnaround  response       cpu      wait     sleep  #sched");
-  printf("%s\n", "                        (us)      (us)      (us)      (us)      (us)");
+  printf(
+    "%s\n",
+    "  pid  workload    turnaround  response       cpu      wait     sleep  #sched");
+  printf(
+    "%s\n",
+    "                        (us)      (us)      (us)      (us)      (us)");
 }
 
 static void
@@ -116,8 +120,7 @@ run_experiment(char *title, int n, struct job *jobs)
     int other = turnaround - cpu - wait - sleepus;
     if (other > max_other)
       max_other = other;
-    row(pid, label, turnaround, response, cpu, wait, sleepus,
-        (int)st.nsched);
+    row(pid, label, turnaround, response, cpu, wait, sleepus, (int)st.nsched);
 
     sum_ta += turnaround;
     sum_rt += response;
@@ -170,10 +173,13 @@ main(int argc, char *argv[])
   };
   run_experiment("Experiment 3: 2 CPU-bound + 1 I/O-like child", 3, e3);
 
-  printf("\nturnaround = exit - creation        response = first run - creation\n");
-  printf("cpu = time RUNNING                  wait = time RUNNABLE (ready, not on CPU)\n");
+  printf(
+    "\nturnaround = exit - creation        response = first run - creation\n");
+  printf(
+    "cpu = time RUNNING                  wait = time RUNNABLE (ready, not on CPU)\n");
   printf("sleep = time SLEEPING (tracked in the kernel)\n");
-  printf("unaccounted = turnaround - cpu - wait - sleep: fork() setup in USED state\n");
+  printf(
+    "unaccounted = turnaround - cpu - wait - sleep: fork() setup in USED state\n");
   printf("schedtest: done (times in microseconds; timebase %d MHz)\n",
          (int)(TIMEBASE_HZ / 1000000UL));
   exit(0);

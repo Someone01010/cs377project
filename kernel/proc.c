@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sched.h"
 #include "pstat.h"
 
 struct cpu cpus[NCPU];
@@ -15,10 +16,14 @@ struct proc *initproc;
 
 int nextpid = 1;
 struct spinlock pid_lock;
+int sched_policy = SCHED_RR;
 
 extern void forkret(void);
 static void freeproc(struct proc *p);
 
+// Marks p RUNNABLE, closing any sleep interval and starting a wait interval.
+// Every transition to RUNNABLE goes through here, so wait and sleep time
+// cannot be missed on any path (fork, yield, wakeup, kill).
 // p->lock must be held.
 static void
 make_runnable(struct proc *p)
@@ -420,6 +425,7 @@ kwait(uint64 addr, uint64 stataddr)
             release(&wait_lock);
             return -1;
           }
+          // Copy the statistics out now: freeproc() below resets them.
           if (stataddr != 0) {
             struct pstat st;
             st.pid = pp->pid;
@@ -461,6 +467,44 @@ kwait(uint64 addr, uint64 stataddr)
   }
 }
 
+// Dispatch for FIFO and SJF: pick a process and run it until it yields.
+// These policies do not preempt: trap.c yields on timer ticks only under RR,
+// so the chosen process runs until it sleeps or exits.
+static int
+run_picked(struct cpu *c)
+{
+  struct proc *p;
+  if (sched_policy == SCHED_FIFO)
+    p = sched_pick_fifo();
+  else
+    p = sched_pick_sjf();
+  if (p == 0)
+    return 0;
+
+  int found = 0;
+  acquire(&p->lock);
+  if (p->state == RUNNABLE) {
+    p->state = RUNNING;
+    c->proc = p;
+
+    uint64 now = r_time();
+    if (p->first_run == 0)
+      p->first_run = now;
+    p->wait_time += now - p->runnable_since;
+    p->run_start = now;
+    p->nsched++;
+
+    swtch(&c->context, &p->context);
+
+    p->run_time += r_time() - p->run_start;
+    mycpu()->intena = 0;
+    c->proc = 0;
+    found = 1;
+  }
+  release(&p->lock);
+  return found;
+}
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:
@@ -485,29 +529,14 @@ scheduler(void)
     intr_off();
 
     int found = 0;
-
-    // SJF: pick the RUNNABLE process with the shortest job_len; ties go to the
-    // earliest ready time, then the lowest pid.
-    struct proc *best = 0;
-    uint64 best_len = 0, best_key = 0;
+    // FIFO and SJF are handled here; RR continues below.
+    if (sched_policy != SCHED_RR) {
+      if (!run_picked(c))
+        asm volatile("wfi");
+      continue;
+    }
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if (p->state == RUNNABLE &&
-          (best == 0 || p->job_len < best_len ||
-           (p->job_len == best_len &&
-            (p->runnable_since < best_key ||
-             (p->runnable_since == best_key && p->pid < best->pid))))) {
-        best = p;
-        best_len = p->job_len;
-        best_key = p->runnable_since;
-      }
-      release(&p->lock);
-    }
-
-    if (best != 0) {
-      p = best;
-      acquire(&p->lock);
-      // Recheck: the state may have changed after the scan.
       if (p->state == RUNNABLE) {
         // Switch to chosen process.  It is the process's job
         // to release its lock and then reacquire it
